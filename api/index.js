@@ -1,33 +1,36 @@
 const YMusic = require("ytmusic-api");
-const { Ytdl } = require("@distube/ytdl-core");
 const axios = require("axios");
 
 const ytmusic = new YMusic();
-const ytdl = new Ytdl();
 let initialized = false;
 async function init() {
   if (!initialized) { await ytmusic.initialize(); initialized = true; }
 }
 
-// Ambil audio langsung dari YouTube, tanpa converter
-async function getDirectAudio(ytUrl) {
+// denethdev-ytmp3 - diload di dalam fungsi biar kalau dia crash, API gak ikut 500
+async function getFromDeneth(ytUrl) {
   try {
-    const info = await ytdl.getInfo(ytUrl);
-    const formats = info.formats || info.formats?.filter ? info.formats : [];
+    const ddownr = require("denethdev-ytmp3");
+    const result = await ddownr.download(ytUrl, "mp3");
 
-    // Cari audio only, urutan terbaik: 251 (webm 160k) -> 140 (m4a 128k) -> 139 (m4a 48k)
-    const pick = (itag) => formats.find(f => f.itag == itag && f.url);
-    const best =
-      pick(251) ||
-      pick(140) ||
-      pick(271) ||
-      formats.find(f => f.hasAudio && !f.hasVideo && f.url) ||
-      formats.find(f => f.hasAudio && f.url);
+    // Bongkar semua kemungkinan bentuk return nya
+    const url =
+      result?.downloadUrl ||
+      result?.download_url ||
+      result?.download ||
+      result?.url ||
+      result?.link ||
+      result?.result?.downloadUrl ||
+      result?.result?.url ||
+      null;
 
-    if (!best?.url) return { url: null, error: "gak ada format audio, total format: " + formats.length };
-    return { url: best.url, error: null, itag: best.itag, mime: best.mimeType };
+    return {
+      url,
+      error: url ? null : "deneth return tapi gak ada downloadUrl",
+      raw: (() => { try { return JSON.stringify(result)?.slice(0, 2000); } catch (e) { return String(result)?.slice(0, 2000); } })()
+    };
   } catch (e) {
-    return { url: null, error: "ytdl getInfo gagal: " + e.message };
+    return { url: null, error: "deneth gagal: " + e.message, raw: null };
   }
 }
 
@@ -54,25 +57,33 @@ module.exports = async (req, res) => {
 
     const ytUrl = `https://www.youtube.com/watch?v=${song.videoId}`;
 
-    // 1. Coba direct audio YouTube dulu - ini full, tanpa convert
-    const direct = await getDirectAudio(ytUrl);
-    let downloadUrl = direct.url;
-    let source = direct.url ? `ytdl-direct-full-itag${direct.itag}` : "ytdl-gagal";
+    // 1. denethdev-ytmp3 - ini yang utama, full
+    const deneth = await getFromDeneth(ytUrl);
+    let downloadUrl = deneth.url;
+    let source = downloadUrl ? "deneth-full" : "deneth-gagal";
 
-    // 2. Kalau YouTube block IP Vercel, fallback Saavn
+    // 2. Fallback Saavn kalau deneth gagal
     if (!downloadUrl) {
       downloadUrl = await getFromSaavn(q);
       if (downloadUrl) source = "saavn-full";
+    }
+
+    // 3. Terakhir iTunes preview biar gak kosong
+    if (!downloadUrl) {
+      try {
+        const r = await axios.get(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=1`, { timeout: 10000 });
+        downloadUrl = r.data?.results?.[0]?.previewUrl || null;
+        if (downloadUrl) source = "itunes-preview-30detik";
+      } catch (e) {}
     }
 
     return res.status(200).json({
       status: true,
       query: q,
       source: source,
-      isFull: !!downloadUrl,
-      ytdlError: direct.error || null,
-      ytdlMime: direct.mime || null,
-      note: downloadUrl ? "Link ini audio full, bukan preview. Tapi link YouTube bisa expired dalam beberapa jam, jadi jangan di-cache lama." : null,
+      isFull: source.includes("full"),
+      denethError: deneth.error || null,
+      denethRaw: deneth.raw || null,
       songs: [{
         videoId: song.videoId,
         name: song.name,
@@ -87,6 +98,6 @@ module.exports = async (req, res) => {
       }]
     });
   } catch (err) {
-    return res.status(500).json({ status: false, error: err.message });
+    return res.status(200).json({ status: false, error: err.message });
   }
 };
