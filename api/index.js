@@ -7,30 +7,31 @@ async function init() {
   if (!initialized) { await ytmusic.initialize(); initialized = true; }
 }
 
-// denethdev-ytmp3 - diload di dalam fungsi biar kalau dia crash, API gak ikut 500
-async function getFromDeneth(ytUrl) {
+// yt-downld - diload di dalam fungsi biar kalau dia crash, API gak ikut 500
+async function getFromYtDownld(ytUrl) {
   try {
-    const ddownr = require("denethdev-ytmp3");
-    const result = await ddownr.download(ytUrl, "mp3");
+    const { ytmp3 } = require("yt-downld");
+    const result = await ytmp3(ytUrl);
 
     // Bongkar semua kemungkinan bentuk return nya
     const url =
-      result?.downloadUrl ||
-      result?.download_url ||
-      result?.download ||
       result?.url ||
+      result?.download ||
+      result?.downloadUrl ||
       result?.link ||
-      result?.result?.downloadUrl ||
       result?.result?.url ||
+      result?.result?.download ||
+      result?.data?.url ||
       null;
 
     return {
       url,
-      error: url ? null : "deneth return tapi gak ada downloadUrl",
+      title: result?.title || result?.result?.title || null,
+      error: url ? null : "yt-downld return tapi gak ada url",
       raw: (() => { try { return JSON.stringify(result)?.slice(0, 2000); } catch (e) { return String(result)?.slice(0, 2000); } })()
     };
   } catch (e) {
-    return { url: null, error: "deneth gagal: " + e.message, raw: null };
+    return { url: null, title: null, error: "yt-downld gagal: " + e.message, raw: null };
   }
 }
 
@@ -57,12 +58,12 @@ module.exports = async (req, res) => {
 
     const ytUrl = `https://www.youtube.com/watch?v=${song.videoId}`;
 
-    // 1. denethdev-ytmp3 - ini yang utama, full
-    const deneth = await getFromDeneth(ytUrl);
-    let downloadUrl = deneth.url;
-    let source = downloadUrl ? "deneth-full" : "deneth-gagal";
+    // 1. yt-downld ytmp3 - ini yang utama, full
+    const downld = await getFromYtDownld(ytUrl);
+    let downloadUrl = downld.url;
+    let source = downloadUrl ? "yt-downld-full" : "yt-downld-gagal";
 
-    // 2. Fallback Saavn kalau deneth gagal
+    // 2. Fallback Saavn kalau yt-downld gagal
     if (!downloadUrl) {
       downloadUrl = await getFromSaavn(q);
       if (downloadUrl) source = "saavn-full";
@@ -82,8 +83,8 @@ module.exports = async (req, res) => {
       query: q,
       source: source,
       isFull: source.includes("full"),
-      denethError: deneth.error || null,
-      denethRaw: deneth.raw || null,
+      downldError: downld.error || null,
+      downldRaw: downld.raw || null,
       songs: [{
         videoId: song.videoId,
         name: song.name,
