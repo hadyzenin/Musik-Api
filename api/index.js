@@ -7,52 +7,77 @@ async function init() {
   if (!initialized) { await ytmusic.initialize(); initialized = true; }
 }
 
-// yt-zmp - ESM, jadi harus dynamic import, jangan require di atas
-async function getFromYtZmp(ytUrl) {
+async function tryJson(url, headers = {}) {
   try {
-    const mod = await import("yt-zmp");
-    const YouTube = mod.default || mod.YouTube || mod;
-
-    // extract = cuma ambil metadata + formats, tanpa download file
-    const info = await YouTube.extract(ytUrl);
-    const formats = info?.formats || info?.result?.formats || [];
-
-    // Cari audio only, urutan terbaik: mp3 / m4a / webm audio
-    const audioOnly = formats.filter(f =>
-      (f.url) && (f.mimeType?.includes("audio") || f.hasAudio && !f.hasVideo || f.audioOnly)
-    );
-    const best =
-      audioOnly.find(f => f.mimeType?.includes("mp4") && f.audioBitrate >= 128) ||
-      audioOnly.sort((a, b) => (b.audioBitrate || b.bitrate || 0) - (a.audioBitrate || a.bitrate || 0))[0] ||
-      formats.find(f => f.url && f.hasAudio);
-
-    if (!best?.url) {
-      return { url: null, title: info?.title || null, error: "extract berhasil tapi gak ada format audio, total format: " + formats.length, raw: JSON.stringify(info)?.slice(0, 1000) };
-    }
-
-    return {
-      url: best.url,
-      title: info?.title || null,
-      mime: best.mimeType || null,
-      error: null,
-      raw: null
-    };
-  } catch (e) {
-    return { url: null, title: null, mime: null, error: "yt-zmp gagal: " + e.message, raw: null };
-  }
+    const r = await axios.get(url, { headers: { "User-Agent": "Mozilla/5.0", ...headers }, timeout: 20000 });
+    return r.data;
+  } catch (e) { return null; }
 }
 
-async function getFromSaavn(q) {
-  try {
-    const res = await axios.get(`https://saavn.dev/api/search/songs?query=${encodeURIComponent(q)}&limit=1`, {
-      headers: { "User-Agent": "Mozilla/5.0" }, timeout: 15000
-    });
-    const s = res.data?.data?.results?.[0];
-    if (!s) return null;
-    const dl = s.downloadUrl || [];
-    const best = dl.find(x => x.quality === "320kbps") || dl[dl.length - 1];
-    return best?.url || null;
-  } catch (e) { return null; }
+// 1. COBALT - server luar, IP nya gak di-block YouTube, ini yang paling kuat buat full
+async function getFromCobalt(ytUrl) {
+  const instances = [
+    "https://api.cobalt.tools/api/json",
+    "https://cobalt.canine.tools/api/json",
+    "https://cobalt.api.timelessnesses.me/api/json",
+  ];
+  for (const api of instances) {
+    try {
+      const r = await axios.post(api, {
+        url: ytUrl,
+        downloadMode: "audio",
+        audioFormat: "mp3",
+        filenameStyle: "basic"
+      }, { headers: { "Content-Type": "application/json", "Accept": "application/json" }, timeout: 25000 });
+      if (r.data?.url) return { url: r.data.url, from: api };
+      if (r.data?.status === "stream" && r.data?.url) return { url: r.data.url, from: api };
+    } catch (e) { continue; }
+  }
+  return { url: null, from: null };
+}
+
+// 2. SAAVN / JioSaavn - ini full, bukan dari YouTube, jadi gak kena block IP
+async function getFromSaavn(q, artist) {
+  const queries = [`${artist} ${q}`, q, `${q} ${artist}`];
+  for (const query of queries) {
+    try {
+      const res = await axios.get(`https://saavn.dev/api/search/songs?query=${encodeURIComponent(query)}&limit=5`, {
+        headers: { "User-Agent": "Mozilla/5.0" }, timeout: 15000
+      });
+      const list = res.data?.data?.results || [];
+      for (const s of list) {
+        const dl = s.downloadUrl || [];
+        const best = dl.find(x => x.quality === "320kbps") || dl[dl.length - 1];
+        if (best?.url) return best.url;
+      }
+    } catch (e) { continue; }
+  }
+  return null;
+}
+
+// 3. API downloader eksternal lain (backup kalau Cobalt down)
+async function getFromExternalApi(ytUrl) {
+  const apis = [
+    `https://api.ryzendesu.vip/api/downloader/ytmp3?url=${encodeURIComponent(ytUrl)}`,
+    `https://api.yanzbotz.my.id/api/downloader/ytmp3?url=${encodeURIComponent(ytUrl)}`,
+    `https://api.vreden.my.id/api/ytmp3?url=${encodeURIComponent(ytUrl)}`,
+  ];
+  for (const api of apis) {
+    const d = await tryJson(api);
+    if (!d) continue;
+    const url =
+      d?.result?.download?.url ||
+      d?.result?.downloadUrl ||
+      d?.result?.url ||
+      d?.download?.url ||
+      d?.downloadUrl ||
+      d?.url ||
+      d?.data?.url ||
+      null;
+    // Pastikan bukan object error kayak vreden kemarin
+    if (typeof url === "string" && url.startsWith("http")) return url;
+  }
+  return null;
 }
 
 module.exports = async (req, res) => {
@@ -61,25 +86,31 @@ module.exports = async (req, res) => {
     const q = req.query.q || "mangu";
     const isDownload = req.query.download === "1" || req.query.mode === "download";
 
-    // Cari lagu dulu pake ytmusic biar judul akurat
     const songs = await ytmusic.searchSongs(q);
     const song = songs[0];
     if (!song) return res.status(200).json({ status: false, query: q, message: "Lagu tidak ditemukan" });
 
     const ytUrl = `https://www.youtube.com/watch?v=${song.videoId}`;
+    const artist = song.artist ? song.artist.name : "";
 
-    // 1. yt-zmp extract - ini yang utama, full, tanpa convert
-    const zmp = await getFromYtZmp(ytUrl);
-    let downloadUrl = zmp.url;
-    let source = downloadUrl ? "yt-zmp-full" : "yt-zmp-gagal";
+    // URUTAN BUAT FULL: Cobalt dulu -> Saavn -> API luar. JANGAN ADA yt-zmp / ytdl lagi.
+    let downloadUrl = null;
+    let source = "";
 
-    // 2. Fallback Saavn
+    const cobalt = await getFromCobalt(ytUrl);
+    if (cobalt.url) { downloadUrl = cobalt.url; source = "cobalt-full"; }
+
     if (!downloadUrl) {
-      downloadUrl = await getFromSaavn(q);
+      downloadUrl = await getFromSaavn(q, artist);
       if (downloadUrl) source = "saavn-full";
     }
 
-    // 3. Terakhir iTunes preview
+    if (!downloadUrl) {
+      downloadUrl = await getFromExternalApi(ytUrl);
+      if (downloadUrl) source = "external-full";
+    }
+
+    // Fallback PALING TERAKHIR, dan kita tandai jelas ini preview
     if (!downloadUrl) {
       try {
         const r = await axios.get(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=1`, { timeout: 10000 });
@@ -88,10 +119,8 @@ module.exports = async (req, res) => {
       } catch (e) {}
     }
 
-    // INI YANG LU MAU: kalau ?download=1, langsung redirect ke file MP3 nya, jadi HP langsung download
     if (isDownload && downloadUrl) {
-      // Kasih nama file yang bagus biar gak jadi "videoplayback"
-      const filename = `${song.name} - ${song.artist ? song.artist.name : "Unknown"}.mp3`.replace(/[\\/:*?"<>|]/g, "");
+      const filename = `${song.name} - ${artist}.mp3`.replace(/[\\/:*?"<>|]/g, "");
       res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
       return res.redirect(302, downloadUrl);
     }
@@ -101,16 +130,14 @@ module.exports = async (req, res) => {
       query: q,
       source: source,
       isFull: source.includes("full"),
-      zmpError: zmp.error || null,
-      zmpMime: zmp.mime || null,
-      zmpRaw: zmp.raw || null,
-      // Link langsung download, tinggal klik di HP
-      directDownload: downloadUrl ? `${req.headers["x-forwarded-proto"] || "https"}://${req.headers.host}/hady?q=${encodeURIComponent(q)}&download=1` : null,
+      // Kalau masih preview, kita kasih tau jujur, jangan dibohongin jadi full
+      warning: source.includes("preview") ? "Masih preview 30 detik, semua server full lagi down / di-block. Coba lagi 1-2 menit." : null,
+      directDownload: downloadUrl ? `https://${req.headers.host}/hady?q=${encodeURIComponent(q)}&download=1` : null,
       songs: [{
         videoId: song.videoId,
         name: song.name,
         title: song.name,
-        artist: song.artist ? song.artist.name : "",
+        artist: artist,
         duration: song.duration,
         thumbnail: song.thumbnails?.length ? song.thumbnails[song.thumbnails.length - 1].url : "",
         url: `https://music.youtube.com/watch?v=${song.videoId}`,
