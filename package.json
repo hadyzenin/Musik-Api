@@ -1,23 +1,14 @@
 {
-  "name": "hady-musik",
+  "name": "hady-api",
   "version": "1.0.0",
-  "description": "API musik punya hady",
-  "main": "index.js",
+  "description": "API musik Hady",
+  "main": "api/index.js",
   "scripts": {
-    "dev": "vercel dev",
-    "start": "vercel dev"
+    "start": "node api/index.js"
   },
   "dependencies": {
-    "express": "^4.19.2",
-    "ytmusic-api": "^5.3.1",
-    "axios": "^1.6.0"
-  },
-  "keywords": [
-    "hady",
-    "api",
-    "musik",
-    "mp3"
-  ],
-  "author": "Hady Zen",
-  "license": "MIT"
+    "axios": "^1.7.7",
+    "ytsave": "^1.0.0",
+    "ytmusic-api": "^5.3.0"
+  }
 }
