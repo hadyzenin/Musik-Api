@@ -1,45 +1,34 @@
 const YMusic = require("ytmusic-api");
-const yt = require("@vreden/youtube_scraper");
+const { Ytdl } = require("@distube/ytdl-core");
 const axios = require("axios");
 
 const ytmusic = new YMusic();
+const ytdl = new Ytdl();
 let initialized = false;
 async function init() {
   if (!initialized) { await ytmusic.initialize(); initialized = true; }
 }
 
-async function tryVreden(ytUrl) {
-  const errors = [];
-  // Coba semua bitrate, karena 128 sering Converting error
-  for (const bitrate of [128, 64, 192, 320]) {
-    try {
-      const res = await yt.ytmp3(ytUrl, bitrate);
-      const dl = res?.download;
-      // YANG BENER: download harus status true + ada url
-      if (dl?.status === true && dl?.url) {
-        return { url: dl.url, bitrate, raw: res, error: null };
-      }
-      errors.push(`bitrate ${bitrate}: ${dl?.message || "no url"}`);
-    } catch (e) {
-      errors.push(`bitrate ${bitrate}: ${e.message}`);
-    }
-  }
-
-  // Kalau semua ytmp3 gagal, coba ytmp4 kualitas paling rendah (360) terus ambil audionya
+// Ambil audio langsung dari YouTube, tanpa converter
+async function getDirectAudio(ytUrl) {
   try {
-    if (typeof yt.ytmp4 === "function") {
-      const res = await yt.ytmp4(ytUrl, "360");
-      const dl = res?.download || res?.result?.download;
-      if (dl?.status === true && dl?.url) {
-        return { url: dl.url, bitrate: "ytmp4-360", raw: res, error: null };
-      }
-      errors.push(`ytmp4: ${dl?.message || "no url"}`);
-    }
-  } catch (e) {
-    errors.push(`ytmp4: ${e.message}`);
-  }
+    const info = await ytdl.getInfo(ytUrl);
+    const formats = info.formats || info.formats?.filter ? info.formats : [];
 
-  return { url: null, bitrate: null, raw: null, error: errors.join(" | ") };
+    // Cari audio only, urutan terbaik: 251 (webm 160k) -> 140 (m4a 128k) -> 139 (m4a 48k)
+    const pick = (itag) => formats.find(f => f.itag == itag && f.url);
+    const best =
+      pick(251) ||
+      pick(140) ||
+      pick(271) ||
+      formats.find(f => f.hasAudio && !f.hasVideo && f.url) ||
+      formats.find(f => f.hasAudio && f.url);
+
+    if (!best?.url) return { url: null, error: "gak ada format audio, total format: " + formats.length };
+    return { url: best.url, error: null, itag: best.itag, mime: best.mimeType };
+  } catch (e) {
+    return { url: null, error: "ytdl getInfo gagal: " + e.message };
+  }
 }
 
 async function getFromSaavn(q) {
@@ -65,10 +54,12 @@ module.exports = async (req, res) => {
 
     const ytUrl = `https://www.youtube.com/watch?v=${song.videoId}`;
 
-    const vreden = await tryVreden(ytUrl);
-    let downloadUrl = vreden.url;
-    let source = vreden.url ? `vreden-full-${vreden.bitrate}` : "vreden-gagal";
+    // 1. Coba direct audio YouTube dulu - ini full, tanpa convert
+    const direct = await getDirectAudio(ytUrl);
+    let downloadUrl = direct.url;
+    let source = direct.url ? `ytdl-direct-full-itag${direct.itag}` : "ytdl-gagal";
 
+    // 2. Kalau YouTube block IP Vercel, fallback Saavn
     if (!downloadUrl) {
       downloadUrl = await getFromSaavn(q);
       if (downloadUrl) source = "saavn-full";
@@ -79,8 +70,9 @@ module.exports = async (req, res) => {
       query: q,
       source: source,
       isFull: !!downloadUrl,
-      vredenError: vreden.error || null,
-      vredenBitrate: vreden.bitrate || null,
+      ytdlError: direct.error || null,
+      ytdlMime: direct.mime || null,
+      note: downloadUrl ? "Link ini audio full, bukan preview. Tapi link YouTube bisa expired dalam beberapa jam, jadi jangan di-cache lama." : null,
       songs: [{
         videoId: song.videoId,
         name: song.name,
