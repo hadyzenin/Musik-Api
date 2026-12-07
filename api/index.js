@@ -7,31 +7,38 @@ async function init() {
   if (!initialized) { await ytmusic.initialize(); initialized = true; }
 }
 
-// yt-downld - diload di dalam fungsi biar kalau dia crash, API gak ikut 500
-async function getFromYtDownld(ytUrl) {
+// yt-zmp - ESM, jadi harus dynamic import, jangan require di atas
+async function getFromYtZmp(ytUrl) {
   try {
-    const { ytmp3 } = require("yt-downld");
-    const result = await ytmp3(ytUrl);
+    const mod = await import("yt-zmp");
+    const YouTube = mod.default || mod.YouTube || mod;
 
-    // Bongkar semua kemungkinan bentuk return nya
-    const url =
-      result?.url ||
-      result?.download ||
-      result?.downloadUrl ||
-      result?.link ||
-      result?.result?.url ||
-      result?.result?.download ||
-      result?.data?.url ||
-      null;
+    // extract = cuma ambil metadata + formats, tanpa download file
+    const info = await YouTube.extract(ytUrl);
+    const formats = info?.formats || info?.result?.formats || [];
+
+    // Cari audio only, urutan terbaik: mp3 / m4a / webm audio
+    const audioOnly = formats.filter(f =>
+      (f.url) && (f.mimeType?.includes("audio") || f.hasAudio && !f.hasVideo || f.audioOnly)
+    );
+    const best =
+      audioOnly.find(f => f.mimeType?.includes("mp4") && f.audioBitrate >= 128) ||
+      audioOnly.sort((a, b) => (b.audioBitrate || b.bitrate || 0) - (a.audioBitrate || a.bitrate || 0))[0] ||
+      formats.find(f => f.url && f.hasAudio);
+
+    if (!best?.url) {
+      return { url: null, title: info?.title || null, error: "extract berhasil tapi gak ada format audio, total format: " + formats.length, raw: JSON.stringify(info)?.slice(0, 1000) };
+    }
 
     return {
-      url,
-      title: result?.title || result?.result?.title || null,
-      error: url ? null : "yt-downld return tapi gak ada url",
-      raw: (() => { try { return JSON.stringify(result)?.slice(0, 2000); } catch (e) { return String(result)?.slice(0, 2000); } })()
+      url: best.url,
+      title: info?.title || null,
+      mime: best.mimeType || null,
+      error: null,
+      raw: null
     };
   } catch (e) {
-    return { url: null, title: null, error: "yt-downld gagal: " + e.message, raw: null };
+    return { url: null, title: null, mime: null, error: "yt-zmp gagal: " + e.message, raw: null };
   }
 }
 
@@ -52,24 +59,27 @@ module.exports = async (req, res) => {
   try {
     await init();
     const q = req.query.q || "mangu";
+    const isDownload = req.query.download === "1" || req.query.mode === "download";
+
+    // Cari lagu dulu pake ytmusic biar judul akurat
     const songs = await ytmusic.searchSongs(q);
     const song = songs[0];
     if (!song) return res.status(200).json({ status: false, query: q, message: "Lagu tidak ditemukan" });
 
     const ytUrl = `https://www.youtube.com/watch?v=${song.videoId}`;
 
-    // 1. yt-downld ytmp3 - ini yang utama, full
-    const downld = await getFromYtDownld(ytUrl);
-    let downloadUrl = downld.url;
-    let source = downloadUrl ? "yt-downld-full" : "yt-downld-gagal";
+    // 1. yt-zmp extract - ini yang utama, full, tanpa convert
+    const zmp = await getFromYtZmp(ytUrl);
+    let downloadUrl = zmp.url;
+    let source = downloadUrl ? "yt-zmp-full" : "yt-zmp-gagal";
 
-    // 2. Fallback Saavn kalau yt-downld gagal
+    // 2. Fallback Saavn
     if (!downloadUrl) {
       downloadUrl = await getFromSaavn(q);
       if (downloadUrl) source = "saavn-full";
     }
 
-    // 3. Terakhir iTunes preview biar gak kosong
+    // 3. Terakhir iTunes preview
     if (!downloadUrl) {
       try {
         const r = await axios.get(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=1`, { timeout: 10000 });
@@ -78,13 +88,24 @@ module.exports = async (req, res) => {
       } catch (e) {}
     }
 
+    // INI YANG LU MAU: kalau ?download=1, langsung redirect ke file MP3 nya, jadi HP langsung download
+    if (isDownload && downloadUrl) {
+      // Kasih nama file yang bagus biar gak jadi "videoplayback"
+      const filename = `${song.name} - ${song.artist ? song.artist.name : "Unknown"}.mp3`.replace(/[\\/:*?"<>|]/g, "");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      return res.redirect(302, downloadUrl);
+    }
+
     return res.status(200).json({
       status: true,
       query: q,
       source: source,
       isFull: source.includes("full"),
-      downldError: downld.error || null,
-      downldRaw: downld.raw || null,
+      zmpError: zmp.error || null,
+      zmpMime: zmp.mime || null,
+      zmpRaw: zmp.raw || null,
+      // Link langsung download, tinggal klik di HP
+      directDownload: downloadUrl ? `${req.headers["x-forwarded-proto"] || "https"}://${req.headers.host}/hady?q=${encodeURIComponent(q)}&download=1` : null,
       songs: [{
         videoId: song.videoId,
         name: song.name,
