@@ -10,7 +10,6 @@
   "dependencies": {
     "express": "^4.19.2",
     "ytmusic-api": "^5.3.1",
-    "@distube/ytdl-core": "^4.13.0",
     "axios": "^1.6.0"
   },
   "keywords": [
