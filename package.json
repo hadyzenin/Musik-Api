@@ -10,7 +10,7 @@
   "dependencies": {
     "axios": "^1.7.7",
     "express": "^4.19.2",
-    "ytsave": "^1.0.0",
+    "@vreden/youtube_scraper": "^1.0.0",
     "ytmusic-api": "^5.3.1"
   },
   "keywords": [
