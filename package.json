@@ -7,10 +7,11 @@
     "dev": "vercel dev",
     "start": "vercel dev"
   },
-"dependencies": {
-    "express": "^4.19.2",
-  "ytmusic-api": "^5.3.1"
-},
+  "dependencies": {
+    "ytmusic-api": "^1.0.0",
+    "axios": "^1.6.0",
+    "@distube/ytdl-core": "^4.13.0"
+  },
   "keywords": [
     "hady",
     "api",
