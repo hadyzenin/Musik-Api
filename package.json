@@ -10,7 +10,7 @@
   "dependencies": {
     "axios": "^1.7.7",
     "express": "^4.19.2",
-    "yt-downld": "^1.0.0",
+    "yt-zmp": "^1.0.0",
     "ytmusic-api": "^5.3.1"
   },
   "keywords": ["hady", "api", "musik", "mp3"],
