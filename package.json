@@ -10,15 +10,10 @@
   "dependencies": {
     "axios": "^1.7.7",
     "express": "^4.19.2",
-    "@distube/ytdl-core": "^4.15.5",
+    "denethdev-ytmp3": "^1.0.0",
     "ytmusic-api": "^5.3.1"
   },
-  "keywords": [
-    "hady",
-    "api",
-    "musik",
-    "mp3"
-  ],
+  "keywords": ["hady", "api", "musik", "mp3"],
   "author": "Hady Zen",
   "license": "MIT"
 }
