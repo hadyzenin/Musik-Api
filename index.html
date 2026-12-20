@@ -252,8 +252,7 @@
       steerRight: false,
       truckX: 0,
       truckRoll: 0,
-      roadOffset: 0,
-      npcs: []
+      roadOffset: 0
     };
 
     const OLENG_CONFIG = {
@@ -312,21 +311,6 @@
         btnRight.classList.remove("pressed");
       }
     });
-
-    function spawnNPC() {
-      if (state.npcs.length >= 2) return;
-      if (Math.random() < 0.008) {
-        const lanes = [-0.55, 0, 0.55];
-        const lane = lanes[Math.floor(Math.random() * lanes.length)];
-        const colors = ["#334155", "#1e293b", "#475569", "#0f172a"];
-        state.npcs.push({
-          lane: lane,
-          z: 1.0,
-          speedFactor: 0.45 + Math.random() * 0.25,
-          color: colors[Math.floor(Math.random() * colors.length)]
-        });
-      }
-    }
 
     function drawNightSkyAndMountains(w, h, horizonY) {
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
@@ -424,45 +408,10 @@
       }
     }
 
-    function drawNPCs(w, h, horizonY) {
-      const roadTopW = w * 0.14;
-      const roadBotW = w * 0.88;
-      const centerX = w * 0.5;
-      state.npcs.sort((a, b) => b.z - a.z);
-      state.npcs.forEach(npc => {
-        const progress = 1 - npc.z;
-        const persp = Math.pow(progress, 2.1);
-        const y = horizonY + persp * (h - horizonY);
-        const currentRoadW = roadTopW + persp * (roadBotW - roadTopW);
-        const x = centerX + npc.lane * (currentRoadW * 0.45);
-        const carW = 22 + persp * 115;
-        const carH = 14 + persp * 75;
-        ctx.save();
-        if (progress > 0.78) {
-          ctx.globalAlpha = 0.45;
-        }
-        ctx.fillStyle = "rgba(0,0,0,0.6)";
-        ctx.fillRect(x - carW * 0.52, y - 3, carW * 1.04, 6);
-        ctx.fillStyle = npc.color;
-        ctx.beginPath();
-        ctx.roundRect(x - carW / 2, y - carH, carW, carH * 0.88, 4);
-        ctx.fill();
-        ctx.fillStyle = "#090d16";
-        ctx.fillRect(x - carW * 0.38, y - carH * 0.88, carW * 0.76, carH * 0.34);
-        ctx.fillStyle = "#ef4444";
-        ctx.shadowColor = "#ef4444";
-        ctx.shadowBlur = 8;
-        ctx.fillRect(x - carW * 0.44, y - carH * 0.38, carW * 0.2, carH * 0.12);
-        ctx.fillRect(x + carW * 0.24, y - carH * 0.38, carW * 0.2, carH * 0.12);
-        ctx.shadowBlur = 0;
-        ctx.restore();
-      });
-    }
-
     function drawTruck(w, h) {
       const centerX = w * 0.5 + state.truckX * (w * 0.28);
-      const groundY = h * 0.90;
-      const truckW = Math.min(215, w * 0.44);
+      const groundY = h * 0.93;
+      const truckW = Math.min(300, w * 0.62);
       const bakH = truckW * 1.18;
       const chassisY = groundY - 22;
       ctx.save();
@@ -645,15 +594,6 @@
         state.truckRoll *= (1 - cfg.spring);
         if (Math.abs(state.truckRoll) < 0.001) state.truckRoll = 0;
       }
-      spawnNPC();
-      for (let i = state.npcs.length - 1; i >= 0; i--) {
-        const npc = state.npcs[i];
-        const relSpeed = (state.speed - npc.speedFactor * 60) * 0.00018;
-        npc.z -= Math.max(0.002, relSpeed);
-        if (npc.z <= -0.05) {
-          state.npcs.splice(i, 1);
-        }
-      }
     }
 
     function loop() {
@@ -664,7 +604,6 @@
       ctx.clearRect(0, 0, w, h);
       drawNightSkyAndMountains(w, h, horizonY);
       drawTollRoad(w, h, horizonY);
-      drawNPCs(w, h, horizonY);
       drawTruck(w, h);
       requestAnimationFrame(loop);
     }
