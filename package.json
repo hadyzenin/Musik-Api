@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Web Simulasi Truk Oleng Malam",
+  "main": "index.html",
   "scripts": {
-    "build": "echo 'Static HTML ready'"
+    "start": "vercel dev",
+    "dev": "vercel dev"
   }
 }
