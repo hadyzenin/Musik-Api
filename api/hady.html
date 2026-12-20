@@ -1,161 +1,273 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta charset="utf-8">
-<title>ENNO - Truk Oleng Simulator</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Truk Oleng - Musik Link Di Kode</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,Arial}
-body{background:#0b1220;display:flex;justify-content:center}
-.wrap{width:100%;max-width:420px;min-height:100dvh;background:#87CEEB;display:flex;flex-direction:column}
-canvas{width:100%;height:520px;display:block}
-.panel{background:#101828;color:#fff;padding:12px 14px 16px;border-radius:22px 22px 0 0;margin-top:-14px;position:relative}
-.top{display:flex;justify-content:space-between;align-items:center}
-.top b{font-size:18px;letter-spacing:.5px}
-.top span{background:#ff3b30;color:#fff;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:800}
-.status{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
-.card{background:#1e293b;border-radius:12px;padding:8px;text-align:center}
-.card small{color:#94a3b8;font-size:11px;display:block}
-.card b{font-size:17px}
-#statusMuatan{color:#4ade80}
-label{font-size:12px;display:flex;justify-content:space-between;margin:11px 0 4px;color:#cbd5e1}
-label b{color:#fff}
-input[type=range]{width:100%;accent-color:#facc15;height:22px}
-.toggle{display:flex;background:#1e293b;border-radius:99px;padding:4px;margin-top:10px}
-.toggle button{flex:1;border:0;padding:10px;border-radius:99px;background:transparent;color:#94a3b8;font-weight:800}
-.toggle button.on{background:#facc15;color:#111}
-.hint{font-size:11px;color:#94a3b8;text-align:center;margin-top:8px}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif}
+body{background:#050814;color:#fff;overflow:hidden;height:100vh;width:100vw;display:flex;flex-direction:column}
+#gameCanvas{display:block;width:100%;height:100%}
+.hud-top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:10;gap:10px;flex-wrap:wrap}
+.panel{background:rgba(10,16,36,.85);border:1px solid rgba(0,170,255,.4);border-radius:12px;padding:10px 14px;backdrop-filter:blur(6px);pointer-events:auto;box-shadow:0 0 15px rgba(0,140,255,.25)}
+.score-box{font-size:14px;color:#8cc8ff}
+.score-value{font-size:26px;font-weight:800;color:#00d2ff;text-shadow:0 0 10px rgba(0,210,255,.8)}
+.controls-group{display:flex;flex-direction:column;gap:8px;max-width:340px;width:100%}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+label{font-size:12px;color:#a8d4ff;font-weight:600}
+button{background:#10244a;color:#e0f2ff;border:1px solid #0088ff;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}
+button:hover{background:#183a75}
+button.active{background:#0088ff;color:#fff;box-shadow:0 0 10px #0088ff}
+input[type=range]{flex:1;accent-color:#00aaff;cursor:pointer}
+input[type=file]{display:none}
+.file-btn{background:#0d2b52;border:1px dashed #00aaff;padding:5px 9px;border-radius:6px;font-size:11px;cursor:pointer;color:#7cc4ff;text-align:center}
+.hud-bottom{position:absolute;bottom:20px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:10}
+.steer-buttons{display:flex;gap:14px;pointer-events:auto}
+.btn-steer{width:78px;height:78px;border-radius:50%;font-size:28px;background:rgba(10,25,58,.85);border:2px solid #00aaff;color:#00d2ff;box-shadow:0 0 18px rgba(0,170,255,.4);display:flex;align-items:center;justify-content:center}
+.btn-steer:active,.btn-steer.pressed{background:#0088ff;color:#fff;transform:scale(.94)}
+.btn-horn{padding:16px 22px;border-radius:16px;font-size:15px;font-weight:800;background:linear-gradient(135deg,#0055cc,#00aaff);border:2px solid #80d4ff;color:#fff;pointer-events:auto;box-shadow:0 0 20px rgba(0,170,255,.6);letter-spacing:.5px}
+.btn-horn:active{transform:scale(.95);box-shadow:0 0 30px #00d2ff}
+.hint{font-size:11px;color:#6ea8e5;margin-top:2px}
 </style>
 </head>
 <body>
-<div class="wrap">
-<canvas id="game" width="420" height="520"></canvas>
-<div class="panel">
-<div class="top"><b>🚛 ENNO OLENG</b><span id="badge">STABIL</span></div>
-<div class="status">
-<div class="card"><small>SUDUT OLENG</small><b id="sudut">0°</b></div>
-<div class="card"><small>KECEPATAN</small><b id="kecepatan">0 km/j</b></div>
-<div class="card"><small>MUATAN</small><b id="statusMuatan">STABIL</b></div>
+<canvas id="gameCanvas"></canvas>
+<div class="hud-top">
+  <div class="panel">
+    <div class="score-box">SKOR OLENG</div>
+    <div class="score-value" id="scoreDisplay">0</div>
+    <div class="hint">Keyboard: Panah Kiri / Kanan & Spasi (Telolet)</div>
+  </div>
+  <div class="panel controls-group">
+    <div class="row">
+      <label for="speedSlider">Kecepatan:</label>
+      <input type="range" id="speedSlider" min="40" max="160" value="95" />
+      <span id="speedVal" style="font-size:12px;width:52px;text-align:right;">95 km/j</span>
+    </div>
+    <div class="row">
+      <label>Oleng:</label>
+      <button class="tilt-btn" data-level="low">Rendah</button>
+      <button class="tilt-btn active" data-level="medium">Sedang</button>
+      <button class="tilt-btn" data-level="high">Parah</button>
+    </div>
+    <!-- GAK ADA INPUT LINK LAGI DI WEB, LINKNYA DI KODE -->
+    <div class="row">
+      <button id="btnPlayMusic" style="flex:1;padding:9px;">🎵 ▶ Putar Musik</button>
+    </div>
+    <div class="hint" id="musicStatus">Musik dari link yang ditanam di kode.</div>
+    <div class="row">
+      <label class="file-btn" for="bakImageInput">🖼️ Ganti Gambar Pintu Bak Truk (Opsional)</label>
+      <input type="file" id="bakImageInput" accept="image/*" />
+    </div>
+  </div>
 </div>
-<label>INTENSITAS OLENG <b id="vInt">50%</b></label>
-<input type="range" id="intensitas" min="0" max="100" value="50">
-<label>KECEPATAN TRUK <b id="vSpeed">120 km/j</b></label>
-<input type="range" id="speed" min="0" max="350" value="120">
-<label>ARAH TRUK <b id="vArah">LURUS</b></label>
-<input type="range" id="arah" min="-100" max="100" value="0">
-<div class="toggle">
-<button id="btnCabai" class="on">🌶️ KERANJANG CABAI</button>
-<button id="btnTerpal">🔵 TERPAL BIRU</button>
+<div class="hud-bottom">
+  <button class="btn-horn" id="btnTelolet">📯 TELOLET BASURI</button>
+  <div class="steer-buttons">
+    <button class="btn-steer" id="btnLeft">◀</button>
+    <button class="btn-steer" id="btnRight">▶</button>
+  </div>
 </div>
-<div class="hint">Kecepatan + intensitas naik = oleng makin keras, muatan bisa jatuh!</div>
-</div>
-</div>
+<audio id="customAudio" loop crossorigin="anonymous"></audio>
 <script>
-const cv=document.getElementById('game'),ctx=cv.getContext('2d');
-let inten=50,speed=120,arah=0,terpal=false, t=0;
-let chilies=[], jatuh=[];
-for(let i=0;i<28;i++) chilies.push({x:Math.random(),y:Math.random()*0.6,vy:0,fall:false,rot:Math.random()*6});
-const $=id=>document.getElementById(id);
-$('intensitas').oninput=e=>{inten=+e.target.value;$('vInt').textContent=inten+'%'}
-$('speed').oninput=e=>{speed=+e.target.value;$('vSpeed').textContent=speed+' km/j'}
-$('arah').oninput=e=>{arah=+e.target.value;$('vArah').textContent=arah==0?'LURUS':arah<0?'◀ KIRI '+Math.abs(arah)+'%' :'KANAN '+arah+'% ▶'}
-$('btnCabai').onclick=()=>{terpal=false;$('btnCabai').classList.add('on');$('btnTerpal').classList.remove('on')}
-$('btnTerpal').onclick=()=>{terpal=true;$('btnTerpal').classList.add('on');$('btnCabai').classList.remove('on')}
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+window.addEventListener('resize',resize); resize();
+const state={truckX:0,targetTilt:0,currentTilt:0,tiltLevel:'medium',speed:95,roadOffset:0,score:0,moveLeft:false,moveRight:false,strobeTimer:0,customBakImg:null};
+const tiltAngles={low:0.08,medium:0.16,high:0.25};
+const npcs=[];
+for(let i=0;i<6;i++){npcs.push({z:Math.random(),lane:(Math.random()>0.5?1:-1)*(0.35+Math.random()*0.35),color:['#f97316','#22c55e','#eab308','#a855f7','#ef4444'][i%5]});}
+document.getElementById('bakImageInput').addEventListener('change',e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{const img=new Image(); img.onload=()=>{state.customBakImg=img;}; img.src=ev.target.result;};
+  reader.readAsDataURL(file);
+});
+const speedSlider=document.getElementById('speedSlider');
+const speedVal=document.getElementById('speedVal');
+speedSlider.addEventListener('input',()=>{state.speed=Number(speedSlider.value);speedVal.textContent=`${state.speed} km/j`;});
+document.querySelectorAll('.tilt-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tilt-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); state.tiltLevel=btn.dataset.level;
+  });
+});
 
-function draw(){
- t+=0.016;
- const speedF=speed/350;
- const freq=2+speedF*6+inten/25;
- const baseAmp=(inten/100)*(0.08+speedF*0.22); // radian kasar
- let oleng=Math.sin(t*freq)*baseAmp + Math.sin(t*freq*2.3)*baseAmp*0.35 + (arah/100)*0.12;
- let deg=oleng*180/Math.PI;
- let absDeg=Math.abs(deg);
- let status= absDeg<6?'STABIL':absDeg<15?'OLENG SEDANG':'OLENG EKSTREM';
- $('sudut').textContent=deg.toFixed(1)+'°';
- $('kecepatan').textContent=speed+' km/j';
- $('statusMuatan').textContent=status;
- $('badge').textContent=status;
- $('badge').style.background= status=='STABIL'?'#22c55e':status=='OLENG SEDANG'?'#facc15':'#ef4444';
- $('statusMuatan').style.color= status=='STABIL'?'#4ade80':status=='OLENG SEDANG'?'#facc15':'#f87171';
+// =======================================================
+// 🎵 CUSTOM LINK MUSIK - GANTI DI SINI DOANG
+// Tempel link MP3 langsung di bawah ini, di antara tanda " "
+// Contoh link yang bener: "https://cdn.contoh.com/lagu.mp3"
+// Bukan link YouTube / Drive preview / TikTok
+// =======================================================
+const MUSIC_LINK = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
 
- // langit
- ctx.fillStyle='#7EC8FF'; ctx.fillRect(0,0,420,280);
- // matahari
- ctx.fillStyle='#FFE66D'; ctx.beginPath(); ctx.arc(350,55,32,0,7); ctx.fill();
- ctx.fillStyle='rgba(255,255,255,.7)'; ctx.fillRect(0,0,420,20);
- // gunung kabur
- ctx.fillStyle='#9DB8D1'; ctx.beginPath(); ctx.moveTo(0,240); ctx.lineTo(90,120); ctx.lineTo(180,240); ctx.lineTo(260,100); ctx.lineTo(340,190); ctx.lineTo(420,110); ctx.lineTo(420,280); ctx.lineTo(0,280); ctx.fill();
- ctx.fillStyle='#7BA7C7'; ctx.beginPath(); ctx.moveTo(0,260); ctx.lineTo(140,170); ctx.lineTo(280,260); ctx.lineTo(420,180); ctx.lineTo(420,280); ctx.lineTo(0,280); ctx.fill();
- // rumput
- ctx.fillStyle='#4CAF50'; ctx.fillRect(0,260,420,260);
- ctx.fillStyle='#66BB6A'; ctx.fillRect(0,260,420,60);
- // jalan tol
- ctx.fillStyle='#3A3F44'; ctx.beginPath(); ctx.moveTo(170,280); ctx.lineTo(130,520); ctx.lineTo(290,520); ctx.lineTo(250,280); ctx.closePath(); ctx.fill();
- ctx.fillStyle='#F5F5F5'; ctx.fillRect(0,280,420,6);
- // marka jalan bergerak
- let off=(t*speed*1.2)%70;
- for(let i=0;i<5;i++){ let y=280+i*70+off; let w=4+y*0.03; ctx.fillStyle='#FFD600'; ctx.fillRect(208-w/2,y,w,28); }
- // garis pinggir
- ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(170,280); ctx.lineTo(130,520); ctx.moveTo(250,280); ctx.lineTo(290,520); ctx.stroke();
+const audioEl=document.getElementById('customAudio');
+const btnPlayMusic=document.getElementById('btnPlayMusic');
+const musicStatus=document.getElementById('musicStatus');
+let isPlaying=false;
+btnPlayMusic.addEventListener('click',()=>{
+  if(!isPlaying){
+    if(audioEl.src!==MUSIC_LINK) audioEl.src=MUSIC_LINK;
+    audioEl.play().then(()=>{
+      isPlaying=true; btnPlayMusic.textContent='⏸ Jeda Musik'; btnPlayMusic.classList.add('active');
+      musicStatus.textContent='🎵 Memutar musik dari link di kode...';
+    }).catch(()=>{ musicStatus.textContent='❌ Gagal. Linknya bukan file MP3 langsung / kena blokir CORS. Ganti MUSIC_LINK di kode.'; });
+  }else{
+    audioEl.pause(); isPlaying=false; btnPlayMusic.textContent='🎵 ▶ Putar Musik'; btnPlayMusic.classList.remove('active');
+    musicStatus.textContent='⏸ Musik dijeda.';
+  }
+});
 
- // posisi truk center + goyang
- let cx=210 + Math.sin(t*freq)* (inten/100)*(12+speedF*28) + (arah/100)*28;
- let cy=372;
- let shake = absDeg>15 ? (Math.random()-0.5)*3 : 0;
- ctx.save(); ctx.translate(cx+shake,cy); ctx.rotate(oleng*0.55);
-
- // roda belakang
- ctx.fillStyle='#111'; ctx.fillRect(-78,48,38,52); ctx.fillRect(40,48,38,52);
- ctx.fillStyle='#666'; ctx.fillRect(-70,56,22,22); ctx.fillRect(48,56,22,22);
- // bak truk
- ctx.fillStyle='#E8E8E8'; ctx.fillRect(-98,-38,196,96);
- ctx.fillStyle='#D0D0D0'; ctx.fillRect(-98,-38,196,10);
- // muatan
- if(!terpal){
-   // keranjang cabai
-   ctx.fillStyle='#8D5A2B'; ctx.fillRect(-82,-68,164,34);
-   ctx.fillStyle='#A67C3B'; ctx.fillRect(-82,-68,164,8);
-   // cabai
-   chilies.forEach(c=>{
-     if(absDeg>12 && Math.random()<0.02) c.fall=true;
-     if(c.fall){ c.y+=0.04; if(c.y>2) {c.y=Math.random()*0.5;c.fall=false;} }
-     let x=-70 + c.x*140 + Math.sin(t*3+c.x*10)*3;
-     let y=-58 + c.y*18;
-     ctx.save(); ctx.translate(x,y); ctx.rotate(c.rot+oleng);
-     ctx.fillStyle='#E53935'; ctx.beginPath(); ctx.ellipse(0,0,10,6,0,0,7); ctx.fill();
-     ctx.fillStyle='#2E7D32'; ctx.fillRect(8,-1,6,2); ctx.restore();
-   });
-   // cabai jatuh
-   if(absDeg>10){
-     if(Math.random()<0.3) jatuh.push({x:(Math.random()-0.5)*150,y:-20,vx:(Math.random()-0.5)*2});
-   }
- } else {
-   // terpal biru
-   ctx.fillStyle='#2563EB'; ctx.beginPath(); ctx.moveTo(-88,-62); ctx.quadraticCurveTo(0,-88,88,-62); ctx.lineTo(88,-34); ctx.lineTo(-88,-34); ctx.fill();
-   ctx.fillStyle='#1D4ED8'; ctx.fillRect(-88,-42,176,4);
-   ctx.fillStyle='white'; ctx.font='bold 10px Arial'; ctx.fillText('TERPAL',-22,-55);
- }
- // tulisan ENNO belakang
- ctx.fillStyle='#111'; ctx.fillRect(-78,10,156,38);
- ctx.fillStyle='#FFD600'; ctx.font='bold 28px Arial'; ctx.textAlign='center'; ctx.fillText('ENNO',0,38);
- ctx.font='bold 8px Arial'; ctx.fillStyle='#fff'; ctx.fillText('TOL • OLENG • CABAI',0,62);
- // lampu
- ctx.fillStyle='#FF5252'; ctx.fillRect(-98,18,10,18); ctx.fillRect(88,18,10,18);
- // bumper
- ctx.fillStyle='#222'; ctx.fillRect(-98,78,196,14);
- ctx.restore();
-
- // partikel cabai jatuh di jalan
- jatuh=jatuh.filter(p=>p.y<180);
- jatuh.forEach(p=>{ p.y+=4+speedF*3; p.x+=p.vx; ctx.fillStyle='#E53935'; ctx.beginPath(); ctx.ellipse(cx+p.x,cy+90+p.y,7,4,p.vx,0,7); ctx.fill(); });
- // debu / asap saat ekstrem
- if(absDeg>15 && Math.random()<0.4){ ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(cx-90,cy+80,10+Math.random()*10,0,7); ctx.fill(); }
-
- // vignette bawah
- ctx.fillStyle='rgba(0,0,0,.08)'; ctx.fillRect(0,500,420,20);
- requestAnimationFrame(draw);
+// Telolet
+let audioCtx=null, isHornPlaying=false;
+function getCtx(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); return audioCtx; }
+function playTelolet(){
+  if(isHornPlaying) return; isHornPlaying=true;
+  const ac=getCtx();
+  const notes=[{freq:523.25,dur:0.16,delay:0},{freq:659.25,dur:0.16,delay:0.18},{freq:783.99,dur:0.16,delay:0.36},{freq:659.25,dur:0.16,delay:0.54},{freq:783.99,dur:0.28,delay:0.72},{freq:880,dur:0.18,delay:1.04},{freq:783.99,dur:0.16,delay:1.26},{freq:659.25,dur:0.30,delay:1.44}];
+  notes.forEach(n=>{
+    const osc=ac.createOscillator(), gain=ac.createGain();
+    osc.type='sawtooth'; osc.frequency.value=n.freq;
+    const t0=ac.currentTime+n.delay;
+    gain.gain.setValueAtTime(0.0001,t0);
+    gain.gain.exponentialRampToValueAtTime(0.18,t0+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001,t0+n.dur);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(t0); osc.stop(t0+n.dur+0.05);
+  });
+  setTimeout(()=>{isHornPlaying=false;},1900);
 }
-draw();
+document.getElementById('btnTelolet').addEventListener('click',playTelolet);
+const btnLeft=document.getElementById('btnLeft'), btnRight=document.getElementById('btnRight');
+function bindHold(el,prop){
+  const on=e=>{e.preventDefault(); state[prop]=true; el.classList.add('pressed');};
+  const off=e=>{e.preventDefault(); state[prop]=false; el.classList.remove('pressed');};
+  el.addEventListener('pointerdown',on); el.addEventListener('pointerup',off);
+  el.addEventListener('pointerleave',off); el.addEventListener('pointercancel',off);
+}
+bindHold(btnLeft,'moveLeft'); bindHold(btnRight,'moveRight');
+window.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft') state.moveLeft=true;
+  if(e.key==='ArrowRight') state.moveRight=true;
+  if(e.code==='Space'){e.preventDefault(); playTelolet();}
+});
+window.addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft') state.moveLeft=false;
+  if(e.key==='ArrowRight') state.moveRight=false;
+});
+function drawHighway(horizonY){
+  const w=canvas.width,h=canvas.height;
+  const grad=ctx.createLinearGradient(0,0,0,horizonY);
+  grad.addColorStop(0,'#020617'); grad.addColorStop(1,'#0a1a3a');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,w,horizonY);
+  ctx.fillStyle='#fff';
+  for(let i=0;i<70;i++){const sx=(i*97)%w, sy=(i*53)%horizonY; ctx.globalAlpha=0.3+((i%3)*0.2); ctx.fillRect(sx,sy,1.5,1.5);}
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#fef9c3'; ctx.beginPath(); ctx.arc(w*0.82,60,26,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(254,249,195,.25)'; ctx.beginPath(); ctx.arc(w*0.82,60,38,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#0f2340'; ctx.beginPath(); ctx.moveTo(0,horizonY); ctx.lineTo(w*0.2,horizonY-70); ctx.lineTo(w*0.4,horizonY); ctx.lineTo(w*0.6,horizonY-90); ctx.lineTo(w*0.8,horizonY); ctx.lineTo(w,horizonY-50); ctx.lineTo(w,horizonY); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#071021'; ctx.fillRect(0,horizonY,w,h-horizonY);
+  const topRoadW=w*0.16, botRoadW=w*0.88;
+  ctx.fillStyle='#1a2332'; ctx.beginPath();
+  ctx.moveTo(w/2-topRoadW/2,horizonY); ctx.lineTo(w/2+topRoadW/2,horizonY);
+  ctx.lineTo(w/2+botRoadW/2,h); ctx.lineTo(w/2-botRoadW/2,h); ctx.closePath(); ctx.fill();
+  const seg=90, off=state.roadOffset%seg;
+  for(let i=0;i<6;i++){
+    const p=i/6, y=horizonY+p*(h-horizonY)+off*(h-horizonY)/seg*0.2;
+    if(y>h) continue;
+    const ww=3+p*7;
+    ctx.fillStyle='rgba(250,204,21,.9)'; ctx.fillRect(w/2-ww/2,y,ww,12+p*18);
+  }
+  for(let i=0;i<4;i++){
+    const p=((i/4 + state.roadOffset*0.02)%1);
+    const y1=horizonY+p*(h-horizonY);
+    const progress=0.2+p*0.8;
+    const leftX=w/2-(topRoadW/2+(botRoadW-topRoadW)/2*p)-18;
+    const rightX=w/2+(topRoadW/2+(botRoadW-topRoadW)/2*p)+18;
+    const poleH=30+progress*90;
+    ctx.strokeStyle='rgba(148,163,184,.9)'; ctx.lineWidth=2+progress*2;
+    ctx.beginPath(); ctx.moveTo(leftX,y1); ctx.lineTo(leftX,y1-poleH); ctx.lineTo(leftX+12*progress,y1-poleH); ctx.stroke();
+    ctx.fillStyle='rgba(255,220,150,.85)';
+    ctx.beginPath(); ctx.arc(leftX+12*progress,y1-poleH,2+progress*3,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(rightX,y1); ctx.lineTo(rightX,y1-poleH); ctx.lineTo(rightX-12*progress,y1-poleH); ctx.stroke();
+    ctx.beginPath(); ctx.arc(rightX-12*progress,y1-poleH,2+progress*3,0,Math.PI*2); ctx.fill();
+  }
+}
+function drawNPCs(horizonY){
+  const w=canvas.width,h=canvas.height;
+  const topRoadW=w*0.16, botRoadW=w*0.88;
+  npcs.forEach(npc=>{
+    const p=Math.pow(npc.z,1.7);
+    const y=horizonY+p*(h-horizonY);
+    const currentRoadW=topRoadW+(botRoadW-topRoadW)*p;
+    const x=w/2+currentRoadW*0.42*npc.lane;
+    const carW=24+p*85, carH=16+p*52;
+    ctx.save(); ctx.globalAlpha=0.88;
+    ctx.fillStyle=npc.color;
+    ctx.beginPath(); ctx.roundRect(x-carW/2,y-carH,carW,carH,4); ctx.fill();
+    ctx.fillStyle='#090d16'; ctx.fillRect(x-carW*0.36,y-carH*0.85,carW*0.72,carH*0.32);
+    ctx.fillStyle='#ef4444'; ctx.fillRect(x-carW*0.44,y-carH*0.35,carW*0.18,carH*0.14);
+    ctx.fillRect(x+carW*0.26,y-carH*0.35,carW*0.18,carH*0.14);
+    ctx.restore();
+  });
+}
+function drawTruck(x,y){
+  const scale=Math.min(canvas.width/380,1.15);
+  const W=210*scale, H=230*scale;
+  ctx.save(); ctx.translate(x,y); ctx.rotate(state.currentTilt);
+  ctx.fillStyle='rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0,8,W*0.55,14,0,0,Math.PI*2); ctx.fill();
+  const strobe=Math.sin(state.strobeTimer*12)>0;
+  if(strobe){ctx.fillStyle='rgba(0,210,255,.35)'; ctx.beginPath(); ctx.arc(-W*0.42,-H*0.42,18,0,Math.PI*2); ctx.fill();}
+  else{ctx.fillStyle='rgba(255,0,80,.35)'; ctx.beginPath(); ctx.arc(W*0.42,-H*0.42,18,0,Math.PI*2); ctx.fill();}
+  ctx.fillStyle='#e5e7eb'; ctx.fillRect(-W/2,-H,W,H*0.72);
+  ctx.fillStyle='#cbd5e1'; ctx.fillRect(-W/2,-H,W,10);
+  if(state.customBakImg){ctx.drawImage(state.customBakImg,-W/2+8,-H+12,W-16,H*0.72-24);}
+  else{
+    ctx.fillStyle='#0f172a'; ctx.fillRect(-W/2+10,-H+14,W-20,52);
+    ctx.fillStyle='#facc15'; ctx.font=`900 ${34*scale}px Arial`; ctx.textAlign='center'; ctx.fillText('ENNO',0,-H+52);
+    ctx.fillStyle='#fff'; ctx.font=`700 ${11*scale}px Arial`; ctx.fillText('TELOLET • BASURI • OLENG',0,-H+72);
+    ctx.fillStyle='#dc2626'; ctx.fillRect(-W/2+10,-H+84,W-20,8);
+    ctx.fillStyle='#1e293b'; ctx.font=`700 ${12*scale}px Arial`; ctx.fillText('MALAM MINGGU',0,-H+118);
+  }
+  ctx.fillStyle='#ef4444'; ctx.fillRect(-W/2+4,-H*0.24,22,12); ctx.fillRect(W/2-26,-H*0.24,22,12);
+  ctx.fillStyle='#facc15'; ctx.fillRect(-W/2+4,-H*0.24+14,22,6); ctx.fillRect(W/2-26,-H*0.24+14,22,6);
+  ctx.fillStyle='#111827'; ctx.fillRect(-W/2,-H*0.18,W,16);
+  ctx.fillStyle='#000'; ctx.fillRect(-W*0.42,-H*0.05,38,42); ctx.fillRect(W*0.42-38,-H*0.05,38,42);
+  ctx.fillStyle='#475569'; ctx.fillRect(-W*0.42+8,-H*0.05+10,22,22); ctx.fillRect(W*0.42-30,-H*0.05+10,22,22);
+  ctx.restore();
+}
+let lastTime=performance.now();
+const scoreDisplay=document.getElementById('scoreDisplay');
+function loop(now){
+  const dt=(now-lastTime)/1000; lastTime=now;
+  state.strobeTimer+=dt;
+  const speedFactor=state.speed/60;
+  state.roadOffset+=dt*7*speedFactor;
+  const maxTilt=tiltAngles[state.tiltLevel];
+  if(state.moveLeft && !state.moveRight){state.truckX=Math.max(-0.82,state.truckX-dt*1.15); state.targetTilt=-maxTilt;}
+  else if(state.moveRight && !state.moveLeft){state.truckX=Math.min(0.82,state.truckX+dt*1.15); state.targetTilt=maxTilt;}
+  else{state.targetTilt=0;}
+  state.currentTilt+=(state.targetTilt-state.currentTilt)*Math.min(1,dt*14);
+  if(Math.abs(state.currentTilt)>0.03){
+    const mult=state.tiltLevel==='high'?3:state.tiltLevel==='medium'?2:1;
+    state.score+=dt*state.speed*0.35*mult;
+    scoreDisplay.textContent=Math.floor(state.score).toLocaleString('id-ID');
+  }
+  npcs.forEach(npc=>{
+    npc.z+=dt*0.26*speedFactor;
+    if(npc.z>1.15){npc.z=0.02; npc.lane=(Math.random()>0.5?1:-1)*(0.35+Math.random()*0.35);}
+  });
+  const horizonY=canvas.height*0.38;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawHighway(horizonY);
+  drawNPCs(horizonY);
+  const truckScreenX=canvas.width/2+state.truckX*(canvas.width*0.34);
+  const truckScreenY=canvas.height-32;
+  drawTruck(truckScreenX,truckScreenY);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
