@@ -3,7 +3,7 @@
   "routes": [
     {
       "src": "/hady",
-      "dest": "/api/index.js"
+      "dest": "/api/hady.html"
     }
   ]
   }
