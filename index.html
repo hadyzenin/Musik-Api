@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Simulasi Truk Oleng Malam - Jalan Tol</title>
+  <title>Truk Oleng Simulator - hady</title>
   <style>
     * {
       box-sizing: border-box;
@@ -141,24 +141,24 @@
 
   <div class="top-hud">
     <div class="panel">
-      <div class="panel-title">Kecepatan & Jenis Oleng</div>
+      <div class="panel-title">Kecepatan & Oleng</div>
       <div class="speed-control" style="margin-bottom: 8px;">
-        <span style="font-size: 12px;">Speed:</span>
+        <span style="font-size: 12px;">Kecepatan:</span>
         <input type="range" id="speedSlider" min="20" max="140" value="75" />
         <span id="speedVal" style="font-size: 12px; font-weight: bold; width: 52px;">75 km/h</span>
       </div>
       <div class="btn-group" id="olengGroup">
-        <button data-oleng="rendah">Rendah</button>
-        <button data-oleng="sedang" class="active">Sedang</button>
-        <button data-oleng="parah">Parah</button>
+        <button data-oleng="rendah">Pemula</button>
+        <button data-oleng="sedang" class="active">Biasa</button>
+        <button data-oleng="parah">Sepuh</button>
       </div>
     </div>
 
     <div class="panel">
-      <div class="panel-title">Audio Truk (5 Pilihan)</div>
+      <div class="panel-title">Musik</div>
       <div class="music-row">
         <select id="musicSelect"></select>
-        <button id="playPauseBtn">▶ Play</button>
+        <button id="playPauseBtn">Putar</button>
       </div>
     </div>
   </div>
@@ -197,7 +197,7 @@
       audioPlayer.src = DAFTAR_MUSIK[index].url;
       if (autoPlay) {
         audioPlayer.play().then(() => {
-          playPauseBtn.textContent = "⏸ Pause";
+          playPauseBtn.textContent = "Pause";
           playPauseBtn.classList.add("active");
         }).catch(() => {
           alert("Gagal memutar audio. Pastikan link MP3 pada kode sudah diisi dengan URL yang valid.");
@@ -215,14 +215,14 @@
     playPauseBtn.addEventListener("click", () => {
       if (audioPlayer.paused) {
         audioPlayer.play().then(() => {
-          playPauseBtn.textContent = "⏸ Pause";
+          playPauseBtn.textContent = "Pause";
           playPauseBtn.classList.add("active");
         }).catch(() => {
           alert("Link MP3 belum diisi atau tidak valid. Silakan edit DAFTAR_MUSIK di dalam kode HTML.");
         });
       } else {
         audioPlayer.pause();
-        playPauseBtn.textContent = "▶ Play";
+        playPauseBtn.textContent = "Putar";
         playPauseBtn.classList.remove("active");
       }
     });
@@ -410,8 +410,8 @@
 
     function drawTruck(w, h) {
       const centerX = w * 0.5 + state.truckX * (w * 0.28);
-      const groundY = h * 0.82;
-      const truckW = Math.min(220, w * 0.46);
+      const groundY = h * 0.80;
+      const truckW = Math.min(200, w * 0.40);
       const bakH = truckW * 0.88;
       const chassisY = groundY - 22;
       ctx.save();
