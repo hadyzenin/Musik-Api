@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta charset="utf-8">
+<title>ENNO - Truk Oleng Simulator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,Arial}
+body{background:#0b1220;display:flex;justify-content:center}
+.wrap{width:100%;max-width:420px;min-height:100dvh;background:#87CEEB;display:flex;flex-direction:column}
+canvas{width:100%;height:520px;display:block}
+.panel{background:#101828;color:#fff;padding:12px 14px 16px;border-radius:22px 22px 0 0;margin-top:-14px;position:relative}
+.top{display:flex;justify-content:space-between;align-items:center}
+.top b{font-size:18px;letter-spacing:.5px}
+.top span{background:#ff3b30;color:#fff;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:800}
+.status{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+.card{background:#1e293b;border-radius:12px;padding:8px;text-align:center}
+.card small{color:#94a3b8;font-size:11px;display:block}
+.card b{font-size:17px}
+#statusMuatan{color:#4ade80}
+label{font-size:12px;display:flex;justify-content:space-between;margin:11px 0 4px;color:#cbd5e1}
+label b{color:#fff}
+input[type=range]{width:100%;accent-color:#facc15;height:22px}
+.toggle{display:flex;background:#1e293b;border-radius:99px;padding:4px;margin-top:10px}
+.toggle button{flex:1;border:0;padding:10px;border-radius:99px;background:transparent;color:#94a3b8;font-weight:800}
+.toggle button.on{background:#facc15;color:#111}
+.hint{font-size:11px;color:#94a3b8;text-align:center;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<canvas id="game" width="420" height="520"></canvas>
+<div class="panel">
+<div class="top"><b>🚛 ENNO OLENG</b><span id="badge">STABIL</span></div>
+<div class="status">
+<div class="card"><small>SUDUT OLENG</small><b id="sudut">0°</b></div>
+<div class="card"><small>KECEPATAN</small><b id="kecepatan">0 km/j</b></div>
+<div class="card"><small>MUATAN</small><b id="statusMuatan">STABIL</b></div>
+</div>
+<label>INTENSITAS OLENG <b id="vInt">50%</b></label>
+<input type="range" id="intensitas" min="0" max="100" value="50">
+<label>KECEPATAN TRUK <b id="vSpeed">120 km/j</b></label>
+<input type="range" id="speed" min="0" max="350" value="120">
+<label>ARAH TRUK <b id="vArah">LURUS</b></label>
+<input type="range" id="arah" min="-100" max="100" value="0">
+<div class="toggle">
+<button id="btnCabai" class="on">🌶️ KERANJANG CABAI</button>
+<button id="btnTerpal">🔵 TERPAL BIRU</button>
+</div>
+<div class="hint">Kecepatan + intensitas naik = oleng makin keras, muatan bisa jatuh!</div>
+</div>
+</div>
+<script>
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+let inten=50,speed=120,arah=0,terpal=false, t=0;
+let chilies=[], jatuh=[];
+for(let i=0;i<28;i++) chilies.push({x:Math.random(),y:Math.random()*0.6,vy:0,fall:false,rot:Math.random()*6});
+const $=id=>document.getElementById(id);
+$('intensitas').oninput=e=>{inten=+e.target.value;$('vInt').textContent=inten+'%'}
+$('speed').oninput=e=>{speed=+e.target.value;$('vSpeed').textContent=speed+' km/j'}
+$('arah').oninput=e=>{arah=+e.target.value;$('vArah').textContent=arah==0?'LURUS':arah<0?'◀ KIRI '+Math.abs(arah)+'%' :'KANAN '+arah+'% ▶'}
+$('btnCabai').onclick=()=>{terpal=false;$('btnCabai').classList.add('on');$('btnTerpal').classList.remove('on')}
+$('btnTerpal').onclick=()=>{terpal=true;$('btnTerpal').classList.add('on');$('btnCabai').classList.remove('on')}
+
+function draw(){
+ t+=0.016;
+ const speedF=speed/350;
+ const freq=2+speedF*6+inten/25;
+ const baseAmp=(inten/100)*(0.08+speedF*0.22); // radian kasar
+ let oleng=Math.sin(t*freq)*baseAmp + Math.sin(t*freq*2.3)*baseAmp*0.35 + (arah/100)*0.12;
+ let deg=oleng*180/Math.PI;
+ let absDeg=Math.abs(deg);
+ let status= absDeg<6?'STABIL':absDeg<15?'OLENG SEDANG':'OLENG EKSTREM';
+ $('sudut').textContent=deg.toFixed(1)+'°';
+ $('kecepatan').textContent=speed+' km/j';
+ $('statusMuatan').textContent=status;
+ $('badge').textContent=status;
+ $('badge').style.background= status=='STABIL'?'#22c55e':status=='OLENG SEDANG'?'#facc15':'#ef4444';
+ $('statusMuatan').style.color= status=='STABIL'?'#4ade80':status=='OLENG SEDANG'?'#facc15':'#f87171';
+
+ // langit
+ ctx.fillStyle='#7EC8FF'; ctx.fillRect(0,0,420,280);
+ // matahari
+ ctx.fillStyle='#FFE66D'; ctx.beginPath(); ctx.arc(350,55,32,0,7); ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.7)'; ctx.fillRect(0,0,420,20);
+ // gunung kabur
+ ctx.fillStyle='#9DB8D1'; ctx.beginPath(); ctx.moveTo(0,240); ctx.lineTo(90,120); ctx.lineTo(180,240); ctx.lineTo(260,100); ctx.lineTo(340,190); ctx.lineTo(420,110); ctx.lineTo(420,280); ctx.lineTo(0,280); ctx.fill();
+ ctx.fillStyle='#7BA7C7'; ctx.beginPath(); ctx.moveTo(0,260); ctx.lineTo(140,170); ctx.lineTo(280,260); ctx.lineTo(420,180); ctx.lineTo(420,280); ctx.lineTo(0,280); ctx.fill();
+ // rumput
+ ctx.fillStyle='#4CAF50'; ctx.fillRect(0,260,420,260);
+ ctx.fillStyle='#66BB6A'; ctx.fillRect(0,260,420,60);
+ // jalan tol
+ ctx.fillStyle='#3A3F44'; ctx.beginPath(); ctx.moveTo(170,280); ctx.lineTo(130,520); ctx.lineTo(290,520); ctx.lineTo(250,280); ctx.closePath(); ctx.fill();
+ ctx.fillStyle='#F5F5F5'; ctx.fillRect(0,280,420,6);
+ // marka jalan bergerak
+ let off=(t*speed*1.2)%70;
+ for(let i=0;i<5;i++){ let y=280+i*70+off; let w=4+y*0.03; ctx.fillStyle='#FFD600'; ctx.fillRect(208-w/2,y,w,28); }
+ // garis pinggir
+ ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(170,280); ctx.lineTo(130,520); ctx.moveTo(250,280); ctx.lineTo(290,520); ctx.stroke();
+
+ // posisi truk center + goyang
+ let cx=210 + Math.sin(t*freq)* (inten/100)*(12+speedF*28) + (arah/100)*28;
+ let cy=372;
+ let shake = absDeg>15 ? (Math.random()-0.5)*3 : 0;
+ ctx.save(); ctx.translate(cx+shake,cy); ctx.rotate(oleng*0.55);
+
+ // roda belakang
+ ctx.fillStyle='#111'; ctx.fillRect(-78,48,38,52); ctx.fillRect(40,48,38,52);
+ ctx.fillStyle='#666'; ctx.fillRect(-70,56,22,22); ctx.fillRect(48,56,22,22);
+ // bak truk
+ ctx.fillStyle='#E8E8E8'; ctx.fillRect(-98,-38,196,96);
+ ctx.fillStyle='#D0D0D0'; ctx.fillRect(-98,-38,196,10);
+ // muatan
+ if(!terpal){
+   // keranjang cabai
+   ctx.fillStyle='#8D5A2B'; ctx.fillRect(-82,-68,164,34);
+   ctx.fillStyle='#A67C3B'; ctx.fillRect(-82,-68,164,8);
+   // cabai
+   chilies.forEach(c=>{
+     if(absDeg>12 && Math.random()<0.02) c.fall=true;
+     if(c.fall){ c.y+=0.04; if(c.y>2) {c.y=Math.random()*0.5;c.fall=false;} }
+     let x=-70 + c.x*140 + Math.sin(t*3+c.x*10)*3;
+     let y=-58 + c.y*18;
+     ctx.save(); ctx.translate(x,y); ctx.rotate(c.rot+oleng);
+     ctx.fillStyle='#E53935'; ctx.beginPath(); ctx.ellipse(0,0,10,6,0,0,7); ctx.fill();
+     ctx.fillStyle='#2E7D32'; ctx.fillRect(8,-1,6,2); ctx.restore();
+   });
+   // cabai jatuh
+   if(absDeg>10){
+     if(Math.random()<0.3) jatuh.push({x:(Math.random()-0.5)*150,y:-20,vx:(Math.random()-0.5)*2});
+   }
+ } else {
+   // terpal biru
+   ctx.fillStyle='#2563EB'; ctx.beginPath(); ctx.moveTo(-88,-62); ctx.quadraticCurveTo(0,-88,88,-62); ctx.lineTo(88,-34); ctx.lineTo(-88,-34); ctx.fill();
+   ctx.fillStyle='#1D4ED8'; ctx.fillRect(-88,-42,176,4);
+   ctx.fillStyle='white'; ctx.font='bold 10px Arial'; ctx.fillText('TERPAL',-22,-55);
+ }
+ // tulisan ENNO belakang
+ ctx.fillStyle='#111'; ctx.fillRect(-78,10,156,38);
+ ctx.fillStyle='#FFD600'; ctx.font='bold 28px Arial'; ctx.textAlign='center'; ctx.fillText('ENNO',0,38);
+ ctx.font='bold 8px Arial'; ctx.fillStyle='#fff'; ctx.fillText('TOL • OLENG • CABAI',0,62);
+ // lampu
+ ctx.fillStyle='#FF5252'; ctx.fillRect(-98,18,10,18); ctx.fillRect(88,18,10,18);
+ // bumper
+ ctx.fillStyle='#222'; ctx.fillRect(-98,78,196,14);
+ ctx.restore();
+
+ // partikel cabai jatuh di jalan
+ jatuh=jatuh.filter(p=>p.y<180);
+ jatuh.forEach(p=>{ p.y+=4+speedF*3; p.x+=p.vx; ctx.fillStyle='#E53935'; ctx.beginPath(); ctx.ellipse(cx+p.x,cy+90+p.y,7,4,p.vx,0,7); ctx.fill(); });
+ // debu / asap saat ekstrem
+ if(absDeg>15 && Math.random()<0.4){ ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(cx-90,cy+80,10+Math.random()*10,0,7); ctx.fill(); }
+
+ // vignette bawah
+ ctx.fillStyle='rgba(0,0,0,.08)'; ctx.fillRect(0,500,420,20);
+ requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
