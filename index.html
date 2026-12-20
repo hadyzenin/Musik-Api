@@ -172,11 +172,11 @@
 
   <script>
     const DAFTAR_MUSIK = [
-      { judul: "JJ ", url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk.mp3" },
-      { judul: "2. Slow Bass Santuy",    url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk.mp3" },
-      { judul: "3. Remix Pantura",       url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk.mp3" },
-      { judul: "4. Jedag Jedug Tol",     url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk.mp3" },
-      { judul: "5. Dangdut Koplo Malam", url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk.mp3" }
+      { judul: "JJ ", url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk1.mp3" },
+      { judul: "JJ 2", url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk2.mp3" },
+      { judul: "JJ 3", url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk3.mp3" },
+      { judul: "JJ 4", url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk.mp3" },
+      { judul: "JJ 5", url: "https://raw.githubusercontent.com/hadyzenin/ASSET/refs/heads/main/truk.mp3" }
     ];
 
     const URL_GAMBAR_STIKER = "";
@@ -410,8 +410,8 @@
 
     function drawTruck(w, h) {
       const centerX = w * 0.5 + state.truckX * (w * 0.28);
-      const groundY = h * 0.70;
-      const truckW = Math.min(180, w * 0.46);
+      const groundY = h * 0.75;
+      const truckW = Math.min(160, w * 0.46);
       const bakH = truckW * 0.88;
       const chassisY = groundY - 22;
       ctx.save();
